@@ -16,14 +16,15 @@ class FreeGameWorker(
             repository.fetchGames()
 
             val currentGames = repository.games.value
-            val newGames = repository.getNewGamesForNotification(currentGames)
-            
-            if (newGames.isNotEmpty()) {
-                val notificationHelper = NotificationHelper(applicationContext)
-                val gameInfo = newGames.take(5).map { game -> game.title to game.gameLink }
-                notificationHelper.showNewGamesNotification(gameInfo)
-                
+            if (repository.getKnownGameIds().isEmpty()) {
                 repository.markGamesAsKnown(currentGames)
+            } else {
+                val newGames = repository.getNewGamesForNotification(currentGames)
+                if (newGames.isNotEmpty()) {
+                    val gameInfo = newGames.take(5).map { game -> game.title to game.gameLink }
+                    NotificationHelper(applicationContext).showNewGamesNotification(gameInfo)
+                    repository.markGamesAsKnown(currentGames)
+                }
             }
 
             Result.success()

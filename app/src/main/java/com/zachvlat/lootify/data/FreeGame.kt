@@ -7,5 +7,5 @@ data class FreeGame(
     val postLink: String,
     val author: String,
     val publishedDate: String,
-    val source: String
+    val source: Store
 )

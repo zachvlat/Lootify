@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
+
         requestNotificationPermission()
         scheduleBackgroundWork()
 
@@ -66,8 +66,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun scheduleBackgroundWork() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
         val workRequest = PeriodicWorkRequestBuilder<FreeGameWorker>(
-            30, TimeUnit.MINUTES
+            6, TimeUnit.HOURS
         ).build()
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(

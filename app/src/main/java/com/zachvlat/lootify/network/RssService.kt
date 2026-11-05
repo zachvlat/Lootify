@@ -20,20 +20,26 @@ class RssService {
         try {
             val request = Request.Builder()
                 .url("https://www.reddit.com/r/Freegamestuff/new.rss")
-                .header("User-Agent", "Lootify/1.0")
+                .header("User-Agent", "android:com.zachvlat.lootify:v1.1 (by /u/zachvlat)")
                 .build()
 
-            val response = client.newCall(request).execute()
-            
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("HTTP error: ${response.code}"))
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val message = if (response.code == 429) {
+                        "Reddit is rate limiting requests, try again in a minute."
+                    } else {
+                        "HTTP error: ${response.code}"
+                    }
+                    Result.failure(Exception(message))
+                } else {
+                    val body = response.body?.string()
+                    if (body == null) {
+                        Result.failure(Exception("Empty response"))
+                    } else {
+                        Result.success(parser.parse(body))
+                    }
+                }
             }
-
-            val body = response.body?.string()
-                ?: return@withContext Result.failure(Exception("Empty response"))
-
-            val games = parser.parse(body)
-            Result.success(games)
         } catch (e: Exception) {
             Result.failure(e)
         }

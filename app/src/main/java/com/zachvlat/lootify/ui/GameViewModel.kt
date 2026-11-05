@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zachvlat.lootify.data.FreeGame
 import com.zachvlat.lootify.data.GameRepository
+import com.zachvlat.lootify.data.Store
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,17 +15,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = GameRepository(application)
 
-    private val _selectedFilters = MutableStateFlow<Set<String>>(emptySet())
-    val selectedFilters: StateFlow<Set<String>> = _selectedFilters.asStateFlow()
+    private val _selectedFilters = MutableStateFlow<Set<Store>>(emptySet())
+    val selectedFilters: StateFlow<Set<Store>> = _selectedFilters.asStateFlow()
 
     val games: StateFlow<List<FreeGame>> = repository.games
     val isLoading: StateFlow<Boolean> = repository.isLoading
     val error: StateFlow<String?> = repository.error
 
-    private val _isRefreshing = MutableStateFlow(false)
-    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
-
-    fun toggleFilter(source: String) {
+    fun toggleFilter(source: Store) {
         val current = _selectedFilters.value.toMutableSet()
         if (source in current) {
             current.remove(source)
@@ -43,18 +41,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshGames() {
+        if (repository.isLoading.value) return
         viewModelScope.launch {
-            _isRefreshing.value = true
             repository.fetchGames()
-            _isRefreshing.value = false
+            repository.markGamesAsKnown(repository.games.value)
         }
-    }
-
-    fun getNewGamesForNotification(): List<FreeGame> {
-        return repository.getNewGamesForNotification(games.value)
-    }
-
-    fun markGamesAsKnown(games: List<FreeGame>) {
-        repository.markGamesAsKnown(games)
     }
 }

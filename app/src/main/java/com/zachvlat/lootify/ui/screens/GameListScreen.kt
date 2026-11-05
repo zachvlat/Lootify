@@ -18,11 +18,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zachvlat.lootify.R
 import com.zachvlat.lootify.data.FreeGame
+import com.zachvlat.lootify.data.Store
 import com.zachvlat.lootify.ui.GameViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,13 +35,10 @@ fun GameListScreen(
 ) {
     val games by viewModel.games.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val error by viewModel.error.collectAsState()
     val selectedFilters by viewModel.selectedFilters.collectAsState()
 
-    val context = LocalContext.current
-
-    val availableSources = games.map { it.source }.distinct().sorted()
+    val availableSources = games.map { it.source }.distinct().sortedBy { it.displayName }
     val filteredGames = if (selectedFilters.isEmpty()) {
         games
     } else {
@@ -54,10 +54,13 @@ fun GameListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Lootify") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     IconButton(onClick = { viewModel.refreshGames() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.refresh)
+                        )
                     }
                 }
             )
@@ -79,16 +82,25 @@ fun GameListScreen(
                     FilterChip(
                         selected = selectedFilters.isEmpty(),
                         onClick = { viewModel.clearFilters() },
-                        label = { Text("All") }
+                        label = { Text(stringResource(R.string.filter_all)) }
                     )
                     availableSources.forEach { source ->
                         FilterChip(
                             selected = source in selectedFilters,
                             onClick = { viewModel.toggleFilter(source) },
-                            label = { Text(source) }
+                            label = { Text(source.displayName) }
                         )
                     }
                 }
+            }
+
+            if (error != null && games.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.refresh_failed, error ?: ""),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
             }
 
             Box(modifier = Modifier.weight(1f)) {
@@ -104,18 +116,18 @@ fun GameListScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "Error: ${error}",
+                                text = stringResource(R.string.error_with_message, error ?: ""),
                                 color = MaterialTheme.colorScheme.error
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(onClick = { viewModel.refreshGames() }) {
-                                Text("Retry")
+                                Text(stringResource(R.string.retry))
                             }
                         }
                     }
                     filteredGames.isEmpty() -> {
                         Text(
-                            text = "No free games found",
+                            text = stringResource(R.string.no_games),
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
@@ -133,7 +145,7 @@ fun GameListScreen(
                     }
                 }
 
-                if (isRefreshing) {
+                if (isLoading && games.isNotEmpty()) {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -151,8 +163,9 @@ fun GameItem(game: FreeGame) {
 
     Card(
         onClick = {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.gameLink))
-            context.startActivity(intent)
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(game.gameLink)))
+            }
         },
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -176,9 +189,9 @@ fun GameItem(game: FreeGame) {
                 )
                 SourceChip(source = game.source)
             }
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             Text(
                 text = game.gameLink,
                 style = MaterialTheme.typography.bodySmall,
@@ -201,23 +214,23 @@ fun GameItem(game: FreeGame) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SourceChip(source: String) {
+fun SourceChip(source: Store) {
     val color = when (source) {
-        "Steam" -> MaterialTheme.colorScheme.primary
-        "Epic Games" -> MaterialTheme.colorScheme.secondary
-        "GOG" -> MaterialTheme.colorScheme.tertiary
-        "Itch.io" -> MaterialTheme.colorScheme.error
-        "Microsoft" -> MaterialTheme.colorScheme.primary
-        "Fanatical" -> MaterialTheme.colorScheme.secondary
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        Store.STEAM -> MaterialTheme.colorScheme.primary
+        Store.EPIC -> MaterialTheme.colorScheme.secondary
+        Store.GOG -> MaterialTheme.colorScheme.tertiary
+        Store.ITCH -> MaterialTheme.colorScheme.error
+        Store.MICROSOFT -> MaterialTheme.colorScheme.primary
+        Store.FANATICAL -> MaterialTheme.colorScheme.secondary
+        Store.OTHER -> MaterialTheme.colorScheme.surfaceVariant
     }
-    
+
     Surface(
         color = color.copy(alpha = 0.2f),
         shape = MaterialTheme.shapes.small
     ) {
         Text(
-            text = source,
+            text = source.displayName,
             style = MaterialTheme.typography.labelSmall,
             color = color,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

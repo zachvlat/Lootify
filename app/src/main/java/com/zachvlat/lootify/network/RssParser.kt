@@ -1,21 +1,18 @@
 package com.zachvlat.lootify.network
 
 import com.zachvlat.lootify.data.FreeGame
+import com.zachvlat.lootify.data.Store
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.StringReader
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 class RssParser {
 
-    private val gameSources = listOf(
-        "steam", "epic", "gog", "itch.io", "microsoft", "xbox", "fanatical"
-    )
-
     fun parse(xml: String): List<FreeGame> {
         val games = mutableListOf<FreeGame>()
-        
+
         val factory = XmlPullParserFactory.newInstance()
         factory.isNamespaceAware = true
         val parser = factory.newPullParser()
@@ -67,7 +64,6 @@ class RssParser {
                             if (gameLink != null) {
                                 currentEntry?.put("gameLink", gameLink)
                             }
-                            currentEntry?.put("content", content)
                         }
                     }
                 }
@@ -78,25 +74,18 @@ class RssParser {
                     if (parser.name == "entry" && currentEntry != null) {
                         val title = currentEntry["title"] ?: ""
                         val gameLink = currentEntry["gameLink"] ?: currentEntry["link"] ?: ""
-                        
-                        if (title.isNotBlank() && gameLink.isNotBlank()) {
-                            val source = detectSource(title, gameLink)
-                            val cleanTitle = cleanTitle(title)
-                            val rawDate = currentEntry["published"] ?: ""
-                            val formattedDate = try {
-                                OffsetDateTime.parse(rawDate).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                            } catch (e: Exception) {
-                                rawDate.take(10)
-                            }
+                        val id = currentEntry["id"] ?: ""
+
+                        if (title.isNotBlank() && gameLink.isNotBlank() && id.isNotBlank()) {
                             games.add(
                                 FreeGame(
-                                    id = currentEntry["id"] ?: "",
-                                    title = cleanTitle,
+                                    id = id,
+                                    title = cleanTitle(title),
                                     gameLink = gameLink,
                                     postLink = currentEntry["link"] ?: "",
                                     author = currentEntry["author"] ?: "",
-                                    publishedDate = formattedDate,
-                                    source = source
+                                    publishedDate = formatDate(currentEntry["published"] ?: ""),
+                                    source = detectSource(title, gameLink)
                                 )
                             )
                         }
@@ -106,48 +95,24 @@ class RssParser {
             }
             eventType = parser.next()
         }
-        
-        return games
+
+        return games.distinctBy { it.title.lowercase() }
     }
 
-    private fun extractGameLink(content: String): String? {
-        val patterns = listOf(
-            """href="([^"]+)"""".toRegex(),
-            """href=&quot;([^&]+)&quot;""".toRegex()
-        )
-        
-        for (pattern in patterns) {
-            val matches = pattern.findAll(content)
-            for (match in matches) {
-                val link = match.groupValues[1]
-                if (isGameLink(link)) {
-                    return link
-                }
-            }
+    internal fun extractGameLink(content: String): String? {
+        val labeled = Regex("""href="([^"]+)"[^>]*>\[link]""").find(content)?.groupValues?.get(1)
+        if (labeled != null && !labeled.contains("reddit.com")) {
+            return labeled
         }
-        
-        return null
+
+        return Regex("""href="([^"]+)"""").findAll(content)
+            .map { it.groupValues[1] }
+            .firstOrNull { !it.contains("reddit.com") && Store.from(it) != Store.OTHER }
     }
 
-    private fun isGameLink(link: String): Boolean {
-        val lowerLink = link.lowercase()
-        return gameSources.any { lowerLink.contains(it) }
-    }
+    internal fun detectSource(title: String, gameLink: String): Store = Store.from(title + gameLink)
 
-    private fun detectSource(title: String, gameLink: String): String {
-        val combined = (title + gameLink).lowercase()
-        return when {
-            combined.contains("steam") -> "Steam"
-            combined.contains("epic") -> "Epic Games"
-            combined.contains("gog") -> "GOG"
-            combined.contains("itch.io") -> "Itch.io"
-            combined.contains("microsoft") || combined.contains("xbox") -> "Microsoft"
-            combined.contains("fanatical") -> "Fanatical"
-            else -> "Other"
-        }
-    }
-
-    private fun cleanTitle(title: String): String {
+    internal fun cleanTitle(title: String): String {
         var cleaned = title
         val patterns = listOf(
             """\[.*?]""".toRegex(),
@@ -157,5 +122,15 @@ class RssParser {
             cleaned = pattern.replace(cleaned, "")
         }
         return cleaned.trim()
+    }
+
+    internal fun formatDate(rawDate: String): String {
+        return try {
+            val input = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+            val output = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+            output.format(input.parse(rawDate)!!)
+        } catch (e: Exception) {
+            rawDate.take(10)
+        }
     }
 }

@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Lootify</string>
+    <string name="refresh">Refresh</string>
+    <string name="filter_all">All</string>
+    <string name="retry">Retry</string>
+    <string name="no_games">No free games found</string>
+    <string name="error_with_message">Error: %1$s</string>
+    <string name="refresh_failed">Refresh failed: %1$s</string>
 </resources>
