@@ -2,7 +2,7 @@ package com.zachvlat.lootify.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.zachvlat.lootify.network.RssService
+import com.zachvlat.lootify.network.DealService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +18,7 @@ class GameRepository(context: Context) {
         const val MIN_REFRESH_INTERVAL_MS = 60_000L
     }
 
-    private val rssService = RssService()
+    private val dealService = DealService()
     private val prefs: SharedPreferences = context.getSharedPreferences("lootify_prefs", Context.MODE_PRIVATE)
     private val cacheFile = File(context.filesDir, "games.json")
     private var lastFetchAt: Long = prefs.getLong("last_fetch_at", 0L)
@@ -46,7 +46,7 @@ class GameRepository(context: Context) {
             _games.value = withContext(Dispatchers.IO) { loadCache() }
         }
 
-        val result = rssService.fetchFreeGames()
+        val result = dealService.fetchFreeGames()
         val newGames = result.getOrNull()
 
         if (newGames != null) {
@@ -60,7 +60,7 @@ class GameRepository(context: Context) {
     }
 
     fun getKnownGameIds(): Set<String> {
-        val idsString = prefs.getString("known_game_ids", "") ?: ""
+        val idsString = prefs.getString("known_deal_ids", "") ?: ""
         return if (idsString.isEmpty()) {
             emptySet()
         } else {
@@ -69,7 +69,7 @@ class GameRepository(context: Context) {
     }
 
     private fun saveKnownGameIds(ids: Set<String>) {
-        prefs.edit().putString("known_game_ids", ids.joinToString(",")).apply()
+        prefs.edit().putString("known_deal_ids", ids.joinToString(",")).apply()
     }
 
     fun getNewGamesForNotification(currentGames: List<FreeGame>): List<FreeGame> {

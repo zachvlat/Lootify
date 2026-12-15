@@ -7,26 +7,26 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-class RssService {
+class DealService {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private val parser = RssParser()
+    private val parser = DealParser()
 
     suspend fun fetchFreeGames(): Result<List<FreeGame>> = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
-                .url("https://www.reddit.com/r/Freegamestuff/new.rss")
-                .header("User-Agent", "android:com.zachvlat.lootify:v1.1 (by /u/zachvlat)")
+                .url("https://www.cheapshark.com/api/1.0/deals?upperPrice=0&pageSize=60&pageNumber=0")
+                .header("User-Agent", "Lootify Android app")
                 .build()
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     val message = if (response.code == 429) {
-                        "Reddit is rate limiting requests, try again in a minute."
+                        "CheapShark is rate limiting requests, try again in a minute."
                     } else {
                         "HTTP error: ${response.code}"
                     }
